@@ -1,0 +1,617 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Study Planner — Produktif & Fokus</title>
+  <meta name="description" content="Study Planner sederhana, responsif, dengan Pomodoro, tugas, jadwal mingguan, dan penyimpanan lokal.">
+  <style>
+    /* ============ Reset & Variabel ============ */
+    *, *::before, *::after { box-sizing: border-box; }
+    :root{
+      --bg: #f7f7fb;
+      --card: #ffffff;
+      --text: #1c1d21;
+      --muted: #6b7280;
+      --pri: #4f46e5;
+      --pri-weak: #e0e7ff;
+      --good: #16a34a;
+      --warn: #f59e0b;
+      --bad: #ef4444;
+      --border: #e5e7eb;
+      --chip: #f3f4f6;
+      --shadow: 0 8px 24px rgba(0,0,0,.06);
+      --radius: 14px;
+    }
+    @media (prefers-color-scheme: dark){
+      :root{
+        --bg:#0b0d12;
+        --card:#0f1320;
+        --text:#e7e7ee;
+        --muted:#9aa3b2;
+        --pri:#8b8dff;
+        --pri-weak:#1a1f3d;
+        --good:#34d399;
+        --warn:#fbbf24;
+        --bad:#f87171;
+        --border:#1d2435;
+        --chip:#121726;
+        --shadow: 0 10px 30px rgba(0,0,0,.35);
+      }
+    }
+    html,body{ height:100%; background:var(--bg); color:var(--text); margin:0; font: 15px/1.6 system-ui, -apple-system, Segoe UI, Roboto, Helvetica, Arial, "Apple Color Emoji","Segoe UI Emoji"; }
+    a{ color:var(--pri); text-decoration:none; }
+    h1,h2,h3{ margin:0 0 .6rem 0; line-height:1.2; }
+    h1{ font-size:clamp(22px, 2.4vw, 28px); }
+    h2{ font-size:clamp(18px, 2vw, 22px); }
+    h3{ font-size:16px; }
+
+    /* ============ Layout ============ */
+    .wrap{ max-width:1200px; margin:0 auto; padding:18px; }
+    header{
+      position:sticky; top:0; z-index:5; background:linear-gradient(180deg, var(--bg) 70%, transparent);
+      padding-top:10px; margin-bottom:12px;
+    }
+    .hero{
+      background:linear-gradient(135deg, var(--pri-weak), transparent 60%);
+      border:1px solid var(--border); border-radius:var(--radius);
+      padding:18px; box-shadow:var(--shadow);
+      display:flex; gap:16px; align-items:center; justify-content:space-between; flex-wrap:wrap;
+    }
+    .chips{ display:flex; gap:8px; flex-wrap:wrap; }
+    .chip{ background:var(--chip); border:1px solid var(--border); padding:6px 10px; border-radius:999px; font-size:12px; }
+    .grid{
+      display:grid; gap:16px; grid-template-columns: repeat(12, 1fr);
+    }
+    .card{
+      background:var(--card); border:1px solid var(--border); border-radius:var(--radius); box-shadow:var(--shadow); padding:16px;
+    }
+    .span-4{ grid-column: span 4; }
+    .span-6{ grid-column: span 6; }
+    .span-8{ grid-column: span 8; }
+    .span-12{ grid-column: span 12; }
+    @media (max-width: 980px){
+      .span-4,.span-6,.span-8{ grid-column: span 12; }
+    }
+
+    /* ============ Util UI ============ */
+    .row{ display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
+    .right{ margin-left:auto; }
+    .muted{ color:var(--muted); }
+    .btn{
+      background:var(--pri); color:white; border:none; border-radius:10px; padding:10px 14px; cursor:pointer; font-weight:600;
+    }
+    .btn.ghost{ background:transparent; color:var(--pri); border:1px solid var(--pri); }
+    .btn.bad{ background:var(--bad); }
+    .btn.warn{ background:var(--warn); color:#111; }
+    .btn.small{ padding:6px 10px; border-radius:8px; font-size:12px; }
+    input,select,textarea{
+      background:transparent; color:var(--text); border:1px solid var(--border); border-radius:10px; padding:10px 12px; outline:none;
+    }
+    input[type="date"]{ padding:8px 10px; }
+    .kbd{ font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace; background:var(--chip); border:1px solid var(--border); padding:2px 6px; border-radius:6px; font-size:12px; }
+    .divider{ height:1px; background:var(--border); margin:10px 0 14px; }
+
+    /* ============ Lists & tables ============ */
+    .todo-list{ display:flex; flex-direction:column; gap:10px; max-height:420px; overflow:auto; padding-right:4px; }
+    .todo{ border:1px solid var(--border); border-radius:12px; padding:10px; display:grid; grid-template-columns: 24px 1fr auto; gap:10px; align-items:center; }
+    .todo .meta{ font-size:12px; color:var(--muted); display:flex; gap:8px; flex-wrap:wrap; }
+    .todo.done{ opacity:.6; }
+    .badge{ font-size:11px; padding:2px 8px; border-radius:999px; border:1px solid var(--border); background:var(--chip); }
+    .prio-H{ background:rgba(239,68,68,.12); color: #ef9a9a; border-color:rgba(239,68,68,.35) }
+    .prio-M{ background:rgba(245,158,11,.12); color: #facc15; border-color:rgba(245,158,11,.35) }
+    .prio-L{ background:rgba(22,163,74,.12); color: #86efac; border-color:rgba(22,163,74,.35) }
+
+    .week-grid{ display:grid; grid-template-columns: repeat(7, 1fr); gap:8px; }
+    .day{ border:1px dashed var(--border); border-radius:12px; padding:10px; min-height:110px; }
+    .day h4{ margin:0 0 8px 0; font-size:13px; color:var(--muted); }
+    .pill{ display:inline-block; padding:6px 10px; border-radius:999px; background:var(--pri-weak); border:1px solid var(--border); margin:3px 3px 0 0; font-size:12px; }
+
+    .progress{
+      width:100%; height:10px; background:var(--chip); border:1px solid var(--border); border-radius:999px; overflow:hidden;
+    }
+    .bar{ height:100%; width:0%; background:var(--pri); transition:width .3s ease; }
+
+    .notes{ width:100%; min-height:120px; resize:vertical; }
+
+    .timer{
+      display:flex; flex-direction:column; gap:12px; align-items:center; justify-content:center; text-align:center;
+    }
+    .led{ font-size:48px; letter-spacing:1px; font-variant-numeric: tabular-nums; }
+    .seg{ display:flex; gap:8px; }
+
+    .table{ width:100%; border-collapse: collapse; }
+    .table th,.table td{ border:1px solid var(--border); padding:8px 10px; text-align:left; }
+    .table th{ background:var(--chip); font-weight:600; }
+
+    /* scrollbars */
+    ::-webkit-scrollbar{ width:10px; height:10px; }
+    ::-webkit-scrollbar-thumb{ background:var(--border); border-radius:999px; }
+    ::-webkit-scrollbar-track{ background:transparent; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <div class="hero">
+        <div>
+          <h1>Study Planner — Produktif & Study Session</h1>
+          <div class="chips">
+            <span class="chip" id="todayStr">Hari ini</span>
+            <span class="chip">⌛ <span id="streak">0</span> hari konsisten</span>
+            <span class="chip">Total tugas: <span id="totalTasks">0</span></span>
+          </div>
+        </div>
+        <div class="row">
+          <button class="btn ghost small" id="exportBtn">Export Data</button>
+          <label class="btn small" for="importFile" style="cursor:pointer;">Import Data</label>
+          <input id="importFile" type="file" accept="application/json" style="display:none" />
+          <button class="btn small" id="resetBtn" title="Hapus semua data">Reset</button>
+        </div>
+      </div>
+    </header>
+
+    <!-- BARIS 1 -->
+    <section class="grid" style="margin-top:14px;">
+      <div class="card span-8">
+        <div class="row">
+          <h2>To‑Do Belajar</h2>
+          <span class="right muted">Tip: tekan <span class="kbd">/</span> untuk fokus input cepat</span>
+        </div>
+        <div class="row" style="gap:8px; margin-bottom:10px;">
+          <input id="taskTitle" placeholder="Tugas (mis. IELTS Reading Test 1-2, Anatomi: sistem skeletal, TOPIK L1-L2)" style="flex:2" />
+          <select id="taskCat" title="Kategori">
+            <option value="Umum">Umum</option>
+            <option value="IELTS">IELTS</option>
+            <option value="Korea">Korea</option>
+            <option value="Kedokteran">Kedokteran</option>
+            <option value="Matematika">Matematika</option>
+            <option value="Sains">Sains</option>
+          </select>
+          <select id="taskPrio" title="Prioritas">
+            <option value="M">Prioritas M</option>
+            <option value="H">Prioritas H</option>
+            <option value="L">Prioritas L</option>
+          </select>
+          <input id="taskDue" type="date" title="Deadline" />
+          <button class="btn" id="addTask">Tambah</button>
+        </div>
+        <div class="todo-list" id="todoList"></div>
+      </div>
+
+      <div class="card span-4">
+        <h2>Pomodoro</h2>
+        <div class="timer">
+          <div class="row" style="gap:10px;">
+            <label>Fokus (mnt) <input id="focusLen" type="number" value="25" min="1" style="width:80px"></label>
+            <label>Istirahat (mnt) <input id="breakLen" type="number" value="5" min="1" style="width:80px"></label>
+            <label>Auto <input id="autoNext" type="checkbox" checked></label>
+          </div>
+          <div class="led" id="clock">25:00</div>
+          <div class="seg">
+            <button class="btn" id="startPom">Mulai</button>
+            <button class="btn warn" id="pausePom">Pause</button>
+            <button class="btn ghost" id="resetPom">Reset</button>
+          </div>
+          <div class="muted" id="modeInfo">Mode: Fokus</div>
+          <audio id="ding">
+            <source src="data:audio/mp3;base64,//uQZAAAAAAAAAAAAAAAAAAAAAA..." type="audio/mp3">
+          </audio>
+        </div>
+      </div>
+    </section>
+
+    <!-- BARIS 2 -->
+    <section class="grid">
+      <div class="card span-6">
+        <h2>Jadwal Mingguan</h2>
+        <div class="week-grid" id="week">
+          <!-- Hari otomatis dibuat via JS -->
+        </div>
+        <div class="row" style="margin-top:10px;">
+          <input id="slotText" placeholder="Contoh: 06:30–07:00 Vocab IELTS / 19:00–20:00 Anatomi" style="flex:1">
+          <select id="slotDay">
+            <option value="0">Sen</option><option value="1">Sel</option><option value="2">Rab</option>
+            <option value="3">Kam</option><option value="4">Jum</option><option value="5">Sab</option><option value="6">Min</option>
+          </select>
+          <button class="btn" id="addSlot">Tambah</button>
+        </div>
+      </div>
+
+      <div class="card span-6">
+        <h2>Target & Progress</h2>
+        <div class="row" style="gap:8px; margin-bottom:8px;">
+          <input id="goalName" placeholder="Target (mis. IELTS 7.5, TOPIK I L2, Anatomi Dasar)" style="flex:2">
+          <input id="goalNow" type="number" placeholder="Progress" min="0" style="width:100px">
+          <input id="goalMax" type="number" placeholder="Target" min="1" style="width:100px">
+          <button class="btn" id="addGoal">Tambah</button>
+        </div>
+        <table class="table" id="goalTable">
+          <thead>
+            <tr><th>Target</th><th style="width:160px">Progress</th><th style="width:80px">%</th><th style="width:110px">Aksi</th></tr>
+          </thead>
+          <tbody></tbody>
+        </table>
+      </div>
+    </section>
+
+    <!-- BARIS 3 -->
+    <section class="grid">
+      <div class="card span-8">
+        <h2>Catatan Cepat</h2>
+        <textarea class="notes" id="notes" placeholder="Tulis ringkasan belajar hari ini, poin penting, atau rumus yang sulit..."></textarea>
+        <div class="row" style="margin-top:8px;">
+          <span class="muted">Tersimpan otomatis.</span>
+          <span class="right muted">Shortcut: <span class="kbd">Ctrl/Cmd</span> + <span class="kbd">S</span> untuk simpan manual</span>
+          <button class="btn ghost right" id="saveNotes">Simpan</button>
+        </div>
+      </div>
+
+      <div class="card span-4">
+        <h2>Sumber Belajar</h2>
+        <div class="row" style="gap:8px; margin-bottom:8px;">
+          <input id="srcText" placeholder="Judul/Link (contoh: Cambridge IELTS 17 Test 1)">
+          <button class="btn" id="addSrc">Tambah</button>
+        </div>
+        <ul id="srcList" style="margin:0; padding-left:18px;"></ul>
+        <div class="divider"></div>
+        <h3>Ringkasan Hari Ini</h3>
+        <div class="row">
+          <div><span class="badge" id="doneCount">0</span> selesai</div>
+          <div><span class="badge" id="dueToday">0</span> due hari ini</div>
+          <div><span class="badge" id="overdue">0</span> terlambat</div>
+        </div>
+      </div>
+    </section>
+
+    <footer class="row" style="margin:18px 0 8px 0;">
+      <span class="muted">Dibuat untuk alur belajar yang fokus. Simpanan lokal; tidak ada data yang dikirim ke server.</span>
+      <span class="right muted">© 2025 — Study Planner</span>
+    </footer>
+  </div>
+
+  <script>
+    /* ========= Helper & Storage ========= */
+    const $ = sel => document.querySelector(sel);
+    const $$ = sel => Array.from(document.querySelectorAll(sel));
+    const db = {
+      tasks: [],
+      schedule: {0:[],1:[],2:[],3:[],4:[],5:[],6:[]},
+      goals: [],
+      notes: "",
+      sources: [],
+      streak: 0,
+      lastOpen: null,
+      pomodoro: {focus:25, break:5, auto:true}
+    };
+    const LS_KEY = "study-planner-v1";
+
+    function load(){
+      try{
+        const raw = localStorage.getItem(LS_KEY);
+        if(!raw) return;
+        const data = JSON.parse(raw);
+        Object.assign(db, data);
+      }catch(e){ console.warn(e); }
+    }
+    function save(){ localStorage.setItem(LS_KEY, JSON.stringify(db)); }
+
+    function formatDate(d){
+      if(!d) return "";
+      const dt = new Date(d);
+      return dt.toLocaleDateString('id-ID', { day:'2-digit', month:'short', year:'numeric' });
+    }
+    function todayKey(){
+      const t = new Date();
+      return t.toISOString().slice(0,10);
+    }
+
+    /* ========= Header / Streak ========= */
+    function updateHeader(){
+      const now = new Date();
+      const dayStr = now.toLocaleDateString('id-ID', { weekday:'long', day:'numeric', month:'long', year:'numeric' });
+      $("#todayStr").textContent = dayStr;
+
+      // streak sederhana: tambah jika buka planner di hari yang berbeda
+      if(!db.lastOpen){ db.lastOpen = todayKey(); db.streak = 1; save(); }
+      else{
+        const last = new Date(db.lastOpen);
+        const t = new Date(todayKey());
+        const diff = Math.round((t-last)/(1000*60*60*24));
+        if(diff === 1){ db.streak += 1; db.lastOpen = todayKey(); save(); }
+        else if(diff > 1){ db.streak = 1; db.lastOpen = todayKey(); save(); }
+      }
+      $("#streak").textContent = db.streak;
+    }
+
+    /* ========= To-Do ========= */
+    function renderTasks(){
+      const wrap = $("#todoList"); wrap.innerHTML = "";
+      const sorted = [...db.tasks].sort((a,b)=>{
+        // sort: not done first, higher prio first, earlier due first
+        const doneDiff = (a.done===b.done)?0:(a.done?1:-1);
+        if(doneDiff !== 0) return doneDiff;
+        const pOrder = {H:0,M:1,L:2};
+        const pr = pOrder[a.prio]-pOrder[b.prio];
+        if(pr !== 0) return pr;
+        return (a.due||"").localeCompare(b.due||"");
+      });
+      sorted.forEach(t=>{
+        const el = document.createElement("div");
+        el.className = "todo" + (t.done?" done":"");
+        el.innerHTML = `
+          <input type="checkbox" ${t.done?"checked":""} aria-label="Selesai">
+          <div>
+            <div style="font-weight:600">${t.title}</div>
+            <div class="meta">
+              <span class="badge">${t.cat}</span>
+              <span class="badge prio-${t.prio}">P${t.prio}</span>
+              ${t.due?`<span class="badge">Due: ${formatDate(t.due)}</span>`:""}
+              ${t.done?`<span class="badge" style="border-color:transparent;background:rgba(22,163,74,.15)"><b>✓</b> selesai</span>`:""}
+            </div>
+          </div>
+          <div class="row">
+            <button class="btn small ghost" data-act="edit">Edit</button>
+            <button class="btn small bad" data-act="del">Hapus</button>
+          </div>
+        `;
+        const [chk] = el.querySelectorAll('input[type="checkbox"]');
+        chk.addEventListener('change', ()=>{
+          t.done = chk.checked; save(); renderTasks(); updateStats();
+        });
+        el.querySelector('[data-act="del"]').addEventListener('click', ()=>{
+          db.tasks = db.tasks.filter(x=>x!==t); save(); renderTasks(); updateStats();
+        });
+        el.querySelector('[data-act="edit"]').addEventListener('click', ()=>{
+          const title = prompt("Ubah judul tugas:", t.title) ?? t.title;
+          const cat = prompt("Kategori:", t.cat) ?? t.cat;
+          const prio = prompt("Prioritas (H/M/L):", t.prio) ?? t.prio;
+          const due = prompt("Deadline (YYYY-MM-DD):", t.due||"") || null;
+          Object.assign(t,{title,cat,prio: (prio||'M').toUpperCase(), due});
+          save(); renderTasks(); updateStats();
+        });
+        wrap.appendChild(el);
+      });
+      $("#totalTasks").textContent = db.tasks.length;
+    }
+
+    $("#addTask").addEventListener('click', ()=>{
+      const title = $("#taskTitle").value.trim();
+      if(!title) return $("#taskTitle").focus();
+      const t = {
+        id: crypto.randomUUID(),
+        title,
+        cat: $("#taskCat").value,
+        prio: $("#taskPrio").value,
+        due: $("#taskDue").value || null,
+        done: false
+      };
+      db.tasks.push(t); save(); renderTasks(); updateStats();
+      $("#taskTitle").value = ""; $("#taskDue").value = "";
+      $("#taskTitle").focus();
+    });
+
+    // Shortcut fokus input tugas dengan /
+    window.addEventListener('keydown', (e)=>{
+      if(e.key === '/' && document.activeElement.tagName !== 'INPUT' && document.activeElement.tagName !== 'TEXTAREA'){
+        e.preventDefault(); $("#taskTitle").focus();
+      }
+      // Save notes dengan Cmd/Ctrl+S
+      if((e.metaKey || e.ctrlKey) && e.key.toLowerCase()==='s'){
+        e.preventDefault(); saveNotes();
+      }
+    });
+
+    function updateStats(){
+      const today = todayKey();
+      let done = 0, dueToday = 0, overdue = 0;
+      db.tasks.forEach(t=>{
+        if(t.done) done++;
+        if(t.due){
+          if(!t.done && t.due < today) overdue++;
+          if(!t.done && t.due === today) dueToday++;
+        }
+      });
+      $("#doneCount").textContent = done;
+      $("#dueToday").textContent = dueToday;
+      $("#overdue").textContent = overdue;
+    }
+
+    /* ========= Pomodoro ========= */
+    let timer = null, secLeft = 0, mode = 'focus'; // 'focus' | 'break'
+    function setPomUI(){
+      $("#focusLen").value = db.pomodoro.focus;
+      $("#breakLen").value = db.pomodoro.break;
+      $("#autoNext").checked = db.pomodoro.auto;
+      secLeft = (mode==='focus' ? db.pomodoro.focus : db.pomodoro.break) * 60;
+      drawClock();
+      $("#modeInfo").textContent = "Mode: " + (mode==='focus' ? "Fokus" : "Istirahat");
+    }
+    function drawClock(){
+      const m = Math.floor(secLeft/60).toString().padStart(2,'0');
+      const s = (secLeft%60).toString().padStart(2,'0');
+      $("#clock").textContent = `${m}:${s}`;
+      document.title = `${m}:${s} — ${mode==='focus'?'Fokus':'Istirahat'}`;
+    }
+    function tick(){
+      if(secLeft<=0){ finishCycle(); return; }
+      secLeft--; drawClock();
+    }
+    function finishCycle(){
+      clearInterval(timer); timer=null;
+      try{ $("#ding").play().catch(()=>{}); }catch(e){}
+      if(mode==='focus'){ mode='break'; }
+      else{ mode='focus'; }
+      secLeft = (mode==='focus' ? db.pomodoro.focus : db.pomodoro.break) * 60;
+      drawClock();
+      $("#modeInfo").textContent = "Mode: " + (mode==='focus' ? "Fokus" : "Istirahat");
+      if(db.pomodoro.auto){ startPom(); }
+    }
+    function startPom(){
+      if(timer) return;
+      timer = setInterval(tick, 1000);
+    }
+    function pausePom(){ clearInterval(timer); timer=null; }
+    function resetPom(){
+      pausePom();
+      secLeft = (mode==='focus' ? db.pomodoro.focus : db.pomodoro.break) * 60;
+      drawClock();
+    }
+    $("#startPom").onclick = startPom;
+    $("#pausePom").onclick = pausePom;
+    $("#resetPom").onclick = resetPom;
+    $("#focusLen").addEventListener('change', e=>{ db.pomodoro.focus = Math.max(1, +e.target.value||25); save(); setPomUI(); });
+    $("#breakLen").addEventListener('change', e=>{ db.pomodoro.break = Math.max(1, +e.target.value||5); save(); setPomUI(); });
+    $("#autoNext").addEventListener('change', e=>{ db.pomodoro.auto = !!e.target.checked; save(); });
+
+    /* ========= Jadwal Mingguan ========= */
+    const dayNames = ['Sen','Sel','Rab','Kam','Jum','Sab','Min'];
+    function renderWeek(){
+      const wrap = $("#week"); wrap.innerHTML="";
+      for(let d=0; d<7; d++){
+        const box = document.createElement('div');
+        box.className = 'day';
+        const items = db.schedule[d] || [];
+        box.innerHTML = `<h4>${dayNames[d]}</h4><div class="slots"></div>`;
+        const slots = box.querySelector('.slots');
+        items.forEach((txt,i)=>{
+          const pill = document.createElement('span');
+          pill.className = 'pill';
+          pill.textContent = txt;
+          pill.title = "Klik untuk hapus";
+          pill.addEventListener('click', ()=>{ items.splice(i,1); save(); renderWeek(); });
+          slots.appendChild(pill);
+        });
+        wrap.appendChild(box);
+      }
+    }
+    $("#addSlot").addEventListener('click', ()=>{
+      const d = +$("#slotDay").value;
+      const t = $("#slotText").value.trim();
+      if(!t) return $("#slotText").focus();
+      db.schedule[d] = db.schedule[d] || [];
+      db.schedule[d].push(t);
+      save(); renderWeek();
+      $("#slotText").value="";
+    });
+
+    /* ========= Goals & Progress ========= */
+    function pct(a,b){ if(!b) return 0; return Math.max(0, Math.min(100, Math.round((a/b)*100))); }
+    function renderGoals(){
+      const tb = $("#goalTable tbody"); tb.innerHTML="";
+      db.goals.forEach((g,i)=>{
+        const tr = document.createElement('tr');
+        tr.innerHTML = `
+          <td>${g.name}</td>
+          <td>
+            <div class="progress"><div class="bar" style="width:${pct(g.now,g.max)}%"></div></div>
+          </td>
+          <td style="text-align:center">${pct(g.now,g.max)}%</td>
+          <td>
+            <button class="btn small ghost" data-act="upd">Update</button>
+            <button class="btn small bad" data-act="del">Hapus</button>
+          </td>
+        `;
+        tr.querySelector('[data-act="upd"]').addEventListener('click', ()=>{
+          const now = parseFloat(prompt("Progress sekarang:", g.now)) ?? g.now;
+          const max = parseFloat(prompt("Target akhir:", g.max)) ?? g.max;
+          Object.assign(g,{now, max}); save(); renderGoals();
+        });
+        tr.querySelector('[data-act="del"]').addEventListener('click', ()=>{
+          db.goals.splice(i,1); save(); renderGoals();
+        });
+        tb.appendChild(tr);
+      });
+    }
+    $("#addGoal").addEventListener('click', ()=>{
+      const name = $("#goalName").value.trim();
+      const now = parseFloat($("#goalNow").value||0);
+      const max = parseFloat($("#goalMax").value||0);
+      if(!name || max<=0){ return alert("Isi nama target dan angka target (>0)."); }
+      db.goals.push({name, now, max});
+      save(); renderGoals();
+      $("#goalName").value=""; $("#goalNow").value=""; $("#goalMax").value="";
+    });
+
+    /* ========= Catatan ========= */
+    function renderNotes(){ $("#notes").value = db.notes || ""; }
+    function saveNotes(){
+      db.notes = $("#notes").value; save();
+      const btn = $("#saveNotes"); btn.textContent = "Tersimpan ✓";
+      setTimeout(()=> btn.textContent = "Simpan", 1200);
+    }
+    $("#notes").addEventListener('input', ()=>{ db.notes = $("#notes").value; save(); });
+
+    /* ========= Sumber ========= */
+    function renderSrc(){
+      const ul = $("#srcList"); ul.innerHTML="";
+      db.sources.forEach((s,i)=>{
+        const li = document.createElement('li');
+        const a = document.createElement('a');
+        a.href = s.url || "#";
+        a.target = "_blank";
+        a.rel = "noopener";
+        a.textContent = s.title;
+        li.appendChild(a);
+        const del = document.createElement('button');
+        del.className = "btn small ghost";
+        del.textContent = "Hapus";
+        del.style.marginLeft = "8px";
+        del.onclick = ()=>{ db.sources.splice(i,1); save(); renderSrc(); };
+        li.appendChild(del);
+        ul.appendChild(li);
+      });
+    }
+    $("#addSrc").addEventListener('click', ()=>{
+      const raw = $("#srcText").value.trim();
+      if(!raw) return;
+      // Jika ada URL di dalam teks, pisahkan
+      const m = raw.match(/\bhttps?:\/\/\S+/);
+      let title = raw, url=null;
+      if(m){ url = m[0]; title = raw.replace(url,'').trim() || url; }
+      db.sources.push({title, url}); save(); renderSrc(); $("#srcText").value="";
+    });
+
+    /* ========= Export / Import / Reset ========= */
+    $("#exportBtn").addEventListener('click', ()=>{
+      const blob = new Blob([JSON.stringify(db, null, 2)], {type:'application/json'});
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `study-planner-${todayKey()}.json`;
+      a.click();
+      URL.revokeObjectURL(a.href);
+    });
+    $("#importFile").addEventListener('change', (e)=>{
+      const f = e.target.files[0]; if(!f) return;
+      const rd = new FileReader();
+      rd.onload = () => {
+        try{
+          const data = JSON.parse(rd.result);
+          Object.assign(db, data);
+          save(); boot();
+        }catch(err){ alert("File tidak valid."); }
+      };
+      rd.readAsText(f);
+    });
+    $("#resetBtn").addEventListener('click', ()=>{
+      if(!confirm("Hapus semua data lokal?")) return;
+      localStorage.removeItem(LS_KEY);
+      location.reload();
+    });
+
+    /* ========= Boot ========= */
+    function boot(){
+      load();
+      updateHeader();
+      renderTasks();
+      updateStats();
+      renderWeek();
+      renderGoals();
+      renderNotes();
+      renderSrc();
+      setPomUI();
+    }
+    boot();
+  </script>
+</body>
+</html>
